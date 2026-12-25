@@ -1,0 +1,1045 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>오늘의 날씨</title>
+  <style>
+    :root {
+      --bg-a: #0f2027;
+      --bg-b: #203a43;
+      --bg-c: #2c5364;
+      --card: rgba(255, 255, 255, 0.12);
+      --card-strong: rgba(255, 255, 255, 0.18);
+      --line: rgba(255, 255, 255, 0.18);
+      --text: #f8fafc;
+      --muted: rgba(248, 250, 252, 0.72);
+      --accent: #38bdf8;
+      --good: #22c55e;
+      --fair: #facc15;
+      --bad: #fb923c;
+      --verybad: #ef4444;
+    }
+
+    body.theme-clear-day {
+      --bg-a: #1d4ed8;
+      --bg-b: #2563eb;
+      --bg-c: #38bdf8;
+    }
+    body.theme-cloudy-day {
+      --bg-a: #334155;
+      --bg-b: #475569;
+      --bg-c: #64748b;
+    }
+    body.theme-rain {
+      --bg-a: #0f172a;
+      --bg-b: #1e293b;
+      --bg-c: #334155;
+    }
+    body.theme-snow {
+      --bg-a: #1e3a5f;
+      --bg-b: #3b5978;
+      --bg-c: #64748b;
+    }
+    body.theme-night {
+      --bg-a: #090d1a;
+      --bg-b: #111a33;
+      --bg-c: #1e293b;
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      font-family: -apple-system, BlinkMacSystemFont, "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", sans-serif;
+      color: var(--text);
+      background: linear-gradient(160deg, var(--bg-a), var(--bg-b) 55%, var(--bg-c));
+      background-attachment: fixed;
+    }
+
+    .app {
+      max-width: 560px;
+      margin: 0 auto;
+      padding: 16px 14px 40px;
+    }
+
+    /* Top bar */
+    .topbar {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+    .search-wrap {
+      position: relative;
+      flex: 1;
+    }
+    .search-input {
+      width: 100%;
+      border: 1px solid var(--line);
+      background: var(--card);
+      color: var(--text);
+      border-radius: 14px;
+      padding: 11px 14px 11px 38px;
+      font-size: 14px;
+      outline: none;
+      backdrop-filter: blur(12px);
+    }
+    .search-input::placeholder { color: var(--muted); }
+    .search-icon {
+      position: absolute;
+      left: 12px;
+      top: 50%;
+      transform: translateY(-50%);
+      font-size: 15px;
+      opacity: 0.8;
+      pointer-events: none;
+    }
+    .icon-btn {
+      min-width: 42px;
+      height: 42px;
+      padding: 0 10px;
+      flex-shrink: 0;
+      border-radius: 14px;
+      border: 1px solid var(--line);
+      background: var(--card);
+      color: var(--text);
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      backdrop-filter: blur(12px);
+      transition: transform 0.12s ease, background 0.15s ease;
+    }
+    .icon-btn:active { transform: scale(0.94); }
+    .icon-btn:hover { background: var(--card-strong); }
+
+    /* Search results dropdown */
+    .results {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 48px;
+      z-index: 30;
+      background: rgba(15, 23, 42, 0.96);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      overflow: hidden;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.35);
+      display: none;
+      max-height: 260px;
+      overflow-y: auto;
+    }
+    .results.open { display: block; }
+    .result-item {
+      width: 100%;
+      border: 0;
+      background: transparent;
+      color: var(--text);
+      text-align: left;
+      padding: 12px 14px;
+      cursor: pointer;
+      border-bottom: 1px solid rgba(255,255,255,0.08);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 14px;
+    }
+    .result-item:last-child { border-bottom: 0; }
+    .result-item:hover { background: rgba(255,255,255,0.1); }
+    .result-sub { color: var(--muted); font-size: 12px; }
+
+    /* Favorites strip */
+    .favs {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding-bottom: 4px;
+      margin-bottom: 14px;
+      scrollbar-width: none;
+    }
+    .favs::-webkit-scrollbar { display: none; }
+    .fav-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+      border: 1px solid var(--line);
+      background: var(--card);
+      color: var(--text);
+      border-radius: 999px;
+      padding: 7px 12px;
+      font-size: 13px;
+      cursor: pointer;
+      backdrop-filter: blur(10px);
+    }
+    .fav-chip.active {
+      background: rgba(255, 255, 255, 0.28);
+      border-color: rgba(255, 255, 255, 0.48);
+      font-weight: 700;
+    }
+    .fav-del {
+      opacity: 0.7;
+      font-size: 13px;
+      padding-left: 2px;
+    }
+
+    /* Glass Card */
+    .card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 22px;
+      padding: 18px;
+      backdrop-filter: blur(14px);
+      margin-bottom: 12px;
+    }
+
+    /* Hero */
+    .hero-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+    }
+    .place-name {
+      font-size: 21px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .place-meta {
+      margin-top: 3px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .star-btn {
+      border: 1px solid var(--line);
+      background: rgba(255,255,255,0.1);
+      color: #fde047;
+      border-radius: 999px;
+      padding: 6px 11px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .hero-main {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin: 14px 0 10px;
+    }
+    .hero-temp {
+      font-size: 62px;
+      line-height: 1;
+      font-weight: 800;
+      letter-spacing: -0.04em;
+    }
+    .hero-icon {
+      font-size: 64px;
+      line-height: 1;
+      filter: drop-shadow(0 6px 14px rgba(0,0,0,0.22));
+    }
+    .hero-desc {
+      font-size: 16px;
+      font-weight: 600;
+      margin-bottom: 6px;
+    }
+    .hero-range {
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    /* Metrics grid */
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      margin-top: 14px;
+    }
+    .metric {
+      background: rgba(255,255,255,0.08);
+      border-radius: 14px;
+      padding: 11px 12px;
+    }
+    .metric-label {
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+    .metric-val {
+      font-size: 16px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .badge {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      color: #0f172a;
+    }
+    .b-good { background: var(--good); color: #052e16; }
+    .b-fair { background: var(--fair); color: #422006; }
+    .b-bad { background: var(--bad); color: #431407; }
+    .b-verybad { background: var(--verybad); color: #fff; }
+
+    /* Tips */
+    .section-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--muted);
+      margin: 0 0 12px;
+      letter-spacing: 0.01em;
+    }
+    .tips {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .tip-row {
+      display: flex;
+      gap: 10px;
+      align-items: flex-start;
+      background: rgba(255,255,255,0.08);
+      border-radius: 13px;
+      padding: 10px 12px;
+      font-size: 14px;
+      line-height: 1.45;
+    }
+    .tip-emoji { font-size: 18px; line-height: 1.2; flex-shrink: 0; }
+
+    /* Hourly */
+    .hourly {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding-bottom: 4px;
+      scrollbar-width: none;
+    }
+    .hourly::-webkit-scrollbar { display: none; }
+    .hour-item {
+      min-width: 66px;
+      background: rgba(255,255,255,0.08);
+      border-radius: 14px;
+      padding: 10px 6px;
+      text-align: center;
+      flex-shrink: 0;
+    }
+    .hour-item.now {
+      background: rgba(255,255,255,0.22);
+      border: 1px solid rgba(255,255,255,0.35);
+    }
+    .h-time { font-size: 12px; color: var(--muted); }
+    .h-icon { font-size: 22px; margin: 6px 0; }
+    .h-temp { font-size: 15px; font-weight: 700; }
+    .h-pop { font-size: 11px; color: #7dd3fc; margin-top: 4px; min-height: 14px; }
+
+    /* Weekly */
+    .daily-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .day-row {
+      display: grid;
+      grid-template-columns: 78px 30px 42px 1fr 70px;
+      align-items: center;
+      gap: 6px;
+      font-size: 13.5px;
+    }
+    .day-name { font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .day-icon { font-size: 20px; text-align: center; }
+    .day-pop { font-size: 12px; color: #7dd3fc; text-align: right; }
+    .bar-track {
+      height: 6px;
+      border-radius: 999px;
+      background: rgba(255,255,255,0.16);
+      position: relative;
+      overflow: hidden;
+    }
+    .bar-fill {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #38bdf8, #facc15, #fb923c);
+    }
+    .day-temps {
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+    .t-min { color: var(--muted); margin-right: 4px; }
+    .t-max { font-weight: 700; }
+
+    /* Status / Footer */
+    .status-box {
+      text-align: center;
+      padding: 28px 14px;
+      font-size: 14px;
+      color: var(--muted);
+    }
+    .error-banner {
+      display: none;
+      background: rgba(239, 68, 68, 0.2);
+      border: 1px solid rgba(248, 113, 113, 0.5);
+      color: #fee2e2;
+      border-radius: 14px;
+      padding: 10px 12px;
+      font-size: 13px;
+      margin-bottom: 12px;
+    }
+    .error-banner.show { display: block; }
+    footer {
+      text-align: center;
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 10px;
+      line-height: 1.5;
+    }
+    footer a { color: #e0f2fe; text-decoration: underline; }
+    .spin {
+      display: inline-block;
+      animation: spin 0.9s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+  </style>
+</head>
+<body class="theme-cloudy-day">
+  <div class="app">
+    <div class="topbar">
+      <div class="search-wrap">
+        <span class="search-icon">🔍</span>
+        <input id="searchInput" class="search-input" type="search" enterkeyhint="search" placeholder="지역 검색 (예: 마산, 서울, 울진, 제주)" autocomplete="off" />
+        <div id="searchResults" class="results"></div>
+      </div>
+      <button id="searchBtn" class="icon-btn" title="검색">검색</button>
+      <button id="gpsBtn" class="icon-btn" title="현재 위치">📍</button>
+      <button id="refreshBtn" class="icon-btn" title="새로고침">↻</button>
+    </div>
+
+    <div id="favsBar" class="favs"></div>
+    <div id="errorBanner" class="error-banner"></div>
+
+    <main id="content">
+      <div class="card status-box">날씨 정보를 불러오는 중이에요…</div>
+    </main>
+
+    <footer>
+      API 키 없이 동작하는 무료 실시간 데이터: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a><br />
+      기상청 단기예보와 체감·국지 강수는 약간 다를 수 있어요.
+    </footer>
+  </div>
+
+  <script>
+    const DEFAULT_PLACE = { name: "창원", sub: "경상남도", lat: 35.2280, lon: 128.6811, isGps: false };
+    const STORAGE_FAVS = "weather_app_favs_v1";
+    const STORAGE_LAST = "weather_app_last_v1";
+
+    let currentPlace = loadJSON(STORAGE_LAST) || DEFAULT_PLACE;
+    let favorites = loadJSON(STORAGE_FAVS) || [
+      { name: "창원", sub: "경상남도", lat: 35.2280, lon: 128.6811 },
+      { name: "서울", sub: "서울특별시", lat: 37.5665, lon: 126.9780 },
+      { name: "부산", sub: "부산광역시", lat: 35.1796, lon: 129.0756 },
+    ];
+    let searchTimer = null;
+
+    function loadJSON(key) {
+      try { return JSON.parse(localStorage.getItem(key)); } catch { return null; }
+    }
+    function saveJSON(key, val) {
+      try { localStorage.setItem(key, JSON.stringify(val)); } catch {}
+    }
+
+    function weatherMeta(code, isDay = 1) {
+      const map = {
+        0:  [isDay ? "☀️" : "🌙", "맑음", "clear"],
+        1:  [isDay ? "🌤️" : "🌙", "대체로 맑음", "clear"],
+        2:  [isDay ? "⛅" : "☁️", "구름 조금", "cloudy"],
+        3:  ["☁️", "흐림", "cloudy"],
+        45: ["🌫️", "안개", "cloudy"],
+        48: ["🌫️", "서리 안개", "cloudy"],
+        51: ["🌦️", "약한 이슬비", "rain"],
+        53: ["🌦️", "이슬비", "rain"],
+        55: ["🌧️", "강한 이슬비", "rain"],
+        56: ["🌧️", "약한 어는 비", "rain"],
+        57: ["🌧️", "어는 비", "rain"],
+        61: ["🌧️", "약한 비", "rain"],
+        63: ["🌧️", "비", "rain"],
+        65: ["🌧️", "강한 비", "rain"],
+        66: ["🌧️", "어는 비", "rain"],
+        67: ["🌧️", "강한 어는 비", "rain"],
+        71: ["🌨️", "약한 눈", "snow"],
+        73: ["❄️", "눈", "snow"],
+        75: ["❄️", "강한 눈", "snow"],
+        77: ["🌨️", "싸락눈", "snow"],
+        80: ["🌦️", "약한 소나기", "rain"],
+        81: ["🌧️", "소나기", "rain"],
+        82: ["⛈️", "강한 소나기", "rain"],
+        85: ["🌨️", "약한 눈 소나기", "snow"],
+        86: ["❄️", "눈 소나기", "snow"],
+        95: ["⛈️", "뇌우", "rain"],
+        96: ["⛈️", "우박 동반 뇌우", "rain"],
+        99: ["⛈️", "강한 우박 뇌우", "rain"],
+      };
+      return map[code] || ["🌡️", "날씨", "cloudy"];
+    }
+
+    function applyTheme(kind, isDay) {
+      document.body.className = "";
+      if (!isDay) {
+        document.body.classList.add("theme-night");
+      } else if (kind === "clear") {
+        document.body.classList.add("theme-clear-day");
+      } else if (kind === "rain") {
+        document.body.classList.add("theme-rain");
+      } else if (kind === "snow") {
+        document.body.classList.add("theme-snow");
+      } else {
+        document.body.classList.add("theme-cloudy-day");
+      }
+    }
+
+    // 한국 환경부 기준 (PM10, PM2.5)
+    function pm10Grade(val) {
+      if (val == null) return ["-", ""];
+      if (val <= 30) return ["좋음", "b-good"];
+      if (val <= 80) return ["보통", "b-fair"];
+      if (val <= 150) return ["나쁨", "b-bad"];
+      return ["매우나쁨", "b-verybad"];
+    }
+    function pm25Grade(val) {
+      if (val == null) return ["-", ""];
+      if (val <= 15) return ["좋음", "b-good"];
+      if (val <= 35) return ["보통", "b-fair"];
+      if (val <= 75) return ["나쁨", "b-bad"];
+      return ["매우나쁨", "b-verybad"];
+    }
+
+    function windDirLabel(deg) {
+      const dirs = ["북", "북동", "동", "남동", "남", "남서", "서", "북서"];
+      return dirs[Math.round((deg || 0) / 45) % 8] + "풍";
+    }
+
+    function samePlace(a, b) {
+      return Math.abs(a.lat - b.lat) < 0.02 && Math.abs(a.lon - b.lon) < 0.02;
+    }
+
+    function isFav(place) {
+      return favorites.some((f) => samePlace(f, place));
+    }
+
+    function renderFavs() {
+      const bar = document.getElementById("favsBar");
+      bar.innerHTML = "";
+      favorites.forEach((f, idx) => {
+        const chip = document.createElement("button");
+        chip.className = "fav-chip" + (samePlace(f, currentPlace) ? " active" : "");
+        chip.innerHTML = `<span>${escapeHtml(f.name)}</span>` +
+          (favorites.length > 1 ? `<span class="fav-del" data-del="${idx}" title="삭제">×</span>` : "");
+        chip.addEventListener("click", (e) => {
+          if (e.target.dataset.del !== undefined) {
+            e.stopPropagation();
+            favorites.splice(Number(e.target.dataset.del), 1);
+            saveJSON(STORAGE_FAVS, favorites);
+            renderFavs();
+            return;
+          }
+          selectPlace({ ...f, isGps: false });
+        });
+        bar.appendChild(chip);
+      });
+    }
+
+    function escapeHtml(s) {
+      return String(s || "").replace(/[&<>"']/g, (c) => (
+        { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]
+      ));
+    }
+
+    function showError(msg) {
+      const el = document.getElementById("errorBanner");
+      if (!msg) {
+        el.textContent = "";
+        el.classList.remove("show");
+      } else {
+        el.textContent = msg;
+        el.classList.add("show");
+      }
+    }
+
+    function buildTips(cur, todayMax, todayMin, maxPop24, pm25) {
+      const tips = [];
+      const feel = Math.round(cur.apparent_temperature);
+      let cloth = "";
+      if (feel <= 0) cloth = "두꺼운 패딩·목도리·장갑 챙기세요. 영하권 체감이에요.";
+      else if (feel <= 5) cloth = "패딩·코트와 기모 안감처럼 보온되는 옷차림이 좋아요.";
+      else if (feel <= 11) cloth = "자켓·트렌치코트·니트 겹쳐 입기를 추천해요.";
+      else if (feel <= 16) cloth = "가디건·맨투맨·얇은 자켓 정도면 적당해요.";
+      else if (feel <= 22) cloth = "긴팔 셔츠나 얇은 니트가 편한 기온이에요.";
+      else if (feel <= 27) cloth = "반팔·얇은 긴팔 등 가볍게 입으세요.";
+      else cloth = "시원한 반팔과 수분 섭취 꼭 챙기세요.";
+
+      const gap = Math.round(todayMax - todayMin);
+      if (gap >= 10) cloth += ` 일교차가 ${gap}°C라 겉옷 하나 더 챙기세요.`;
+      tips.push(["🧥", cloth]);
+
+      if (maxPop24 >= 60) {
+        tips.push(["☔", `24시간 내 강수확률이 최대 ${maxPop24}%예요. 우산 꼭 챙기세요.`]);
+      } else if (maxPop24 >= 30) {
+        tips.push(["🌂", `24시간 내 비·눈 소식(${maxPop24}%)이 있어요. 접이식 우산이면 안심돼요.`]);
+      } else {
+        tips.push(["✨", "24시간 내 강수 걱정은 적어요."]);
+      }
+
+      if (cur.wind_speed_10m >= 25) {
+        tips.push(["💨", `바람이 꽤 강해요(${Math.round(cur.wind_speed_10m)}km/h). 실제 기온보다 더 춥게 느껴질 수 있어요.`]);
+      }
+      if (pm25 != null && pm25 > 35) {
+        tips.push(["😷", "초미세먼지가 나쁨 수준이에요. 외출 시 마스크 착용을 권해요."]);
+      }
+      return tips;
+    }
+
+    function fmtTime(iso) {
+      const d = new Date(iso);
+      const hh = String(d.getHours()).padStart(2, "0");
+      const mm = String(d.getMinutes()).padStart(2, "0");
+      return `${hh}:${mm}`;
+    }
+
+    function fmtDayLabel(dateStr, idx) {
+      const d = new Date(dateStr + "T12:00:00");
+      const m = d.getMonth() + 1;
+      const day = d.getDate();
+      const wk = ["일", "월", "화", "수", "목", "금", "토"][d.getDay()];
+      if (idx === 0) return `오늘 ${m}/${day}`;
+      if (idx === 1) return `내일 ${m}/${day}`;
+      return `${m}/${day} (${wk})`;
+    }
+
+    function fmtFullDateTime(dateObj) {
+      const y = dateObj.getFullYear();
+      const m = dateObj.getMonth() + 1;
+      const d = dateObj.getDate();
+      const wk = ["일", "월", "화", "수", "목", "금", "토"][dateObj.getDay()];
+      const hh = String(dateObj.getHours()).padStart(2, "0");
+      const mm = String(dateObj.getMinutes()).padStart(2, "0");
+      return `${y}년 ${m}월 ${d}일 (${wk}) ${hh}:${mm}`;
+    }
+
+    async function loadWeather(place) {
+      const refreshBtn = document.getElementById("refreshBtn");
+      refreshBtn.innerHTML = `<span class="spin">↻</span>`;
+      showError("");
+
+      const weatherUrl =
+        `https://api.open-meteo.com/v1/forecast?latitude=${place.lat}&longitude=${place.lon}` +
+        `&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,weather_code,wind_speed_10m,wind_direction_10m` +
+        `&hourly=temperature_2m,precipitation_probability,weather_code,is_day` +
+        `&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset,uv_index_max` +
+        `&timezone=auto&forecast_days=7`;
+
+      const aqUrl =
+        `https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${place.lat}&longitude=${place.lon}` +
+        `&current=pm10,pm2_5&timezone=auto`;
+
+      try {
+        const [wRes, aRes] = await Promise.all([
+          fetch(weatherUrl),
+          fetch(aqUrl).catch(() => null),
+        ]);
+        if (!wRes.ok) throw new Error("날씨 데이터를 가져오지 못했어요.");
+        const w = await wRes.json();
+        const a = aRes && aRes.ok ? await aRes.json() : null;
+        renderWeather(place, w, a);
+      } catch (err) {
+        showError("날씨 정보를 불러오는 데 실패했어요. 인터넷 연결을 확인한 뒤 새로고침을 눌러 주세요.");
+      } finally {
+        refreshBtn.textContent = "↻";
+      }
+    }
+
+    function renderWeather(place, w, a) {
+      const cur = w.current;
+      const daily = w.daily;
+      const hourly = w.hourly;
+      const [icon, desc, themeKind] = weatherMeta(cur.weather_code, cur.is_day);
+      applyTheme(themeKind, cur.is_day);
+
+      const pm10 = a && a.current ? Math.round(a.current.pm10) : null;
+      const pm25 = a && a.current ? Math.round(a.current.pm2_5) : null;
+      const [pm10Text, pm10Cls] = pm10Grade(pm10);
+      const [pm25Text, pm25Cls] = pm25Grade(pm25);
+
+      const nowIsoHour = cur.time.slice(0, 13);
+      let startIdx = hourly.time.findIndex((t) => t.slice(0, 13) >= nowIsoHour);
+      if (startIdx < 0) startIdx = 0;
+      const next24 = hourly.time.slice(startIdx, startIdx + 24);
+      const maxPop24 = Math.max(0, ...hourly.precipitation_probability.slice(startIdx, startIdx + 24).map((v) => v || 0));
+
+      const todayMin = daily.temperature_2m_min[0];
+      const todayMax = daily.temperature_2m_max[0];
+      const tips = buildTips(cur, todayMax, todayMin, maxPop24, pm25);
+
+      const weekMin = Math.min(...daily.temperature_2m_min);
+      const weekMax = Math.max(...daily.temperature_2m_max);
+      const span = Math.max(1, weekMax - weekMin);
+
+      const updatedFull = fmtFullDateTime(new Date());
+      const starred = isFav(place);
+
+      const hourlyHtml = next24.map((t, i) => {
+        const idx = startIdx + i;
+        const [hIcon] = weatherMeta(hourly.weather_code[idx], hourly.is_day[idx]);
+        const temp = Math.round(hourly.temperature_2m[idx]);
+        const pop = hourly.precipitation_probability[idx] || 0;
+        const label = i === 0 ? "지금" : t.slice(11, 13) + "시";
+        return `
+          <div class="hour-item${i === 0 ? " now" : ""}">
+            <div class="h-time">${label}</div>
+            <div class="h-icon">${hIcon}</div>
+            <div class="h-temp">${temp}°</div>
+            <div class="h-pop">${pop > 0 ? "💧" + pop + "%" : ""}</div>
+          </div>`;
+      }).join("");
+
+      const dailyHtml = daily.time.map((dateStr, i) => {
+        const [dIcon] = weatherMeta(daily.weather_code[i], 1);
+        const min = Math.round(daily.temperature_2m_min[i]);
+        const max = Math.round(daily.temperature_2m_max[i]);
+        const pop = daily.precipitation_probability_max[i] || 0;
+        const left = ((daily.temperature_2m_min[i] - weekMin) / span) * 100;
+        const width = Math.max(6, ((daily.temperature_2m_max[i] - daily.temperature_2m_min[i]) / span) * 100);
+        return `
+          <div class="day-row">
+            <div class="day-name">${fmtDayLabel(dateStr, i)}</div>
+            <div class="day-icon">${dIcon}</div>
+            <div class="day-pop">${pop > 0 ? pop + "%" : ""}</div>
+            <div class="bar-track"><div class="bar-fill" style="left:${left}%;width:${width}%;"></div></div>
+            <div class="day-temps"><span class="t-min">${min}°</span><span class="t-max">${max}°</span></div>
+          </div>`;
+      }).join("");
+
+      const tipsHtml = tips.map(([emoji, text]) => `
+        <div class="tip-row"><span class="tip-emoji">${emoji}</span><span>${escapeHtml(text)}</span></div>
+      `).join("");
+
+      const subText = [place.isGps ? "현재 위치" : place.sub].filter(Boolean).join(" · ");
+
+      document.getElementById("content").innerHTML = `
+        <section class="card">
+          <div class="hero-head">
+            <div>
+              <div class="place-name">${place.isGps ? "📍 " : ""}${escapeHtml(place.name)}</div>
+              <div class="place-meta">${escapeHtml(subText)}</div>
+              <div class="place-meta" style="margin-top:2px;font-weight:600;color:rgba(255,255,255,0.92);">📅 ${escapeHtml(updatedFull)} 기준</div>
+            </div>
+            <button id="starBtn" class="star-btn">${starred ? "★ 저장됨" : "☆ 즐겨찾기"}</button>
+          </div>
+
+          <div class="hero-main">
+            <div class="hero-temp">${Math.round(cur.temperature_2m)}°</div>
+            <div class="hero-icon">${icon}</div>
+          </div>
+
+          <div class="hero-desc">${desc}</div>
+          <div class="hero-range">체감 ${Math.round(cur.apparent_temperature)}° · 최저 ${Math.round(todayMin)}° / 최고 ${Math.round(todayMax)}°</div>
+
+          <div class="metrics">
+            <div class="metric">
+              <div class="metric-label">미세먼지 (PM10)</div>
+              <div class="metric-val">${pm10 != null ? pm10 + " ㎍/㎥" : "정보 없음"} ${pm10 != null ? `<span class="badge ${pm10Cls}">${pm10Text}</span>` : ""}</div>
+            </div>
+            <div class="metric">
+              <div class="metric-label">초미세먼지 (PM2.5)</div>
+              <div class="metric-val">${pm25 != null ? pm25 + " ㎍/㎥" : "정보 없음"} ${pm25 != null ? `<span class="badge ${pm25Cls}">${pm25Text}</span>` : ""}</div>
+            </div>
+            <div class="metric">
+              <div class="metric-label">습도 · 바람</div>
+              <div class="metric-val">${cur.relative_humidity_2m}% · ${windDirLabel(cur.wind_direction_10m)} ${Math.round(cur.wind_speed_10m)}</div>
+            </div>
+            <div class="metric">
+              <div class="metric-label">일출 · 일몰 · UV</div>
+              <div class="metric-val" style="font-size:14px;">${fmtTime(daily.sunrise[0])} / ${fmtTime(daily.sunset[0])} · UV ${Math.round(daily.uv_index_max[0] || 0)}</div>
+            </div>
+          </div>
+        </section>
+
+        <section class="card">
+          <h2 class="section-title">옷차림 · 우산 팁</h2>
+          <div class="tips">${tipsHtml}</div>
+        </section>
+
+        <section class="card">
+          <h2 class="section-title">시간별 예보 (24시간)</h2>
+          <div class="hourly">${hourlyHtml}</div>
+        </section>
+
+        <section class="card">
+          <h2 class="section-title">주간 예보 (7일)</h2>
+          <div class="daily-list">${dailyHtml}</div>
+        </section>
+      `;
+
+      document.getElementById("starBtn").addEventListener("click", () => {
+        if (isFav(place)) {
+          favorites = favorites.filter((f) => !samePlace(f, place));
+        } else {
+          favorites.unshift({ name: place.name, sub: place.sub || "", lat: place.lat, lon: place.lon });
+        }
+        saveJSON(STORAGE_FAVS, favorites);
+        renderFavs();
+        renderWeather(place, w, a);
+      });
+    }
+
+    function selectPlace(place) {
+      currentPlace = place;
+      saveJSON(STORAGE_LAST, place);
+      renderFavs();
+      loadWeather(place);
+    }
+
+    // GPS
+    function requestGps(silent = false) {
+      if (!navigator.geolocation) {
+        if (!silent) showError("이 브라우저에서는 위치 기능을 사용할 수 없어요. 지역을 검색해 주세요.");
+        return;
+      }
+      navigator.geolocation.getCurrentPosition(
+        async (pos) => {
+          const lat = pos.coords.latitude;
+          const lon = pos.coords.longitude;
+          let name = "현재 위치";
+          let sub = "";
+          try {
+            const r = await fetch(
+              `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lon}&accept-language=ko`
+            );
+            if (r.ok) {
+              const j = await r.json();
+              const addr = j.address || {};
+              name = addr.borough || addr.city_district || addr.city || addr.town || addr.county || "현재 위치";
+              sub = addr.province || addr.state || "";
+            }
+          } catch {}
+          selectPlace({ name, sub, lat, lon, isGps: true });
+        },
+        () => {
+          if (!silent) {
+            showError("위치 권한이 거부됐거나 찾을 수 없어요. 위 검색창에서 지역을 선택해 주세요.");
+          }
+        },
+        { enableHighAccuracy: false, timeout: 8000, maximumAge: 300000 }
+      );
+    }
+
+    // 내장 전국 주요 지역 사전 (오프라인/오타/즉시 검색용)
+    const KR_REGIONS = [
+      { name: "창원시", sub: "경상남도", lat: 35.2280, lon: 128.6811, keys: ["창원"] },
+      { name: "마산합포구", sub: "경상남도 창원시", lat: 35.1972, lon: 128.5673, keys: ["마산", "합포"] },
+      { name: "마산회원구", sub: "경상남도 창원시", lat: 35.2211, lon: 128.5792, keys: ["마산", "회원"] },
+      { name: "의창구", sub: "경상남도 창원시", lat: 35.2544, lon: 128.6391, keys: ["의창", "창원"] },
+      { name: "성산구", sub: "경상남도 창원시", lat: 35.2030, lon: 128.6989, keys: ["성산", "창원"] },
+      { name: "진해구", sub: "경상남도 창원시", lat: 35.1498, lon: 128.6596, keys: ["진해"] },
+      { name: "서울", sub: "서울특별시", lat: 37.5665, lon: 126.9780, keys: ["서울", "seoul"] },
+      { name: "부산", sub: "부산광역시", lat: 35.1796, lon: 129.0756, keys: ["부산", "해운대", "busan"] },
+      { name: "대구", sub: "대구광역시", lat: 35.8714, lon: 128.6014, keys: ["대구"] },
+      { name: "인천", sub: "인천광역시", lat: 37.4563, lon: 126.7052, keys: ["인천", "송도"] },
+      { name: "광주", sub: "광주광역시", lat: 35.1595, lon: 126.8526, keys: ["광주"] },
+      { name: "대전", sub: "대전광역시", lat: 36.3504, lon: 127.3845, keys: ["대전"] },
+      { name: "울산", sub: "울산광역시", lat: 35.5384, lon: 129.3114, keys: ["울산"] },
+      { name: "세종", sub: "세종특별자치시", lat: 36.4800, lon: 127.2890, keys: ["세종"] },
+      { name: "제주", sub: "제주특별자치도", lat: 33.4996, lon: 126.5312, keys: ["제주", "jeju"] },
+      { name: "서귀포", sub: "제주특별자치도", lat: 33.2541, lon: 126.5601, keys: ["서귀포", "제주"] },
+      { name: "김해", sub: "경상남도", lat: 35.2285, lon: 128.8894, keys: ["김해"] },
+      { name: "진주", sub: "경상남도", lat: 35.1802, lon: 128.1076, keys: ["진주"] },
+      { name: "거제", sub: "경상남도", lat: 34.8806, lon: 128.6211, keys: ["거제"] },
+      { name: "통영", sub: "경상남도", lat: 34.8544, lon: 128.4332, keys: ["통영"] },
+      { name: "양산", sub: "경상남도", lat: 35.3350, lon: 129.0372, keys: ["양산"] },
+      { name: "밀양", sub: "경상남도", lat: 35.5038, lon: 128.7466, keys: ["밀양"] },
+      { name: "사천", sub: "경상남도", lat: 35.0038, lon: 128.0642, keys: ["사천", "삼천포"] },
+      { name: "의령", sub: "경상남도", lat: 35.3222, lon: 128.2617, keys: ["의령"] },
+      { name: "함안", sub: "경상남도", lat: 35.2725, lon: 128.4065, keys: ["함안"] },
+      { name: "창녕", sub: "경상남도", lat: 35.5446, lon: 128.4922, keys: ["창녕"] },
+      { name: "고성(경남)", sub: "경상남도", lat: 34.9731, lon: 128.3222, keys: ["고성"] },
+      { name: "남해", sub: "경상남도", lat: 34.8377, lon: 127.8924, keys: ["남해"] },
+      { name: "하동", sub: "경상남도", lat: 35.0672, lon: 127.7513, keys: ["하동"] },
+      { name: "산청", sub: "경상남도", lat: 35.4156, lon: 127.8735, keys: ["산청"] },
+      { name: "거창", sub: "경상남도", lat: 35.6867, lon: 127.9095, keys: ["거창"] },
+      { name: "합천", sub: "경상남도", lat: 35.5667, lon: 128.1658, keys: ["합천"] },
+      { name: "울진", sub: "경상북도", lat: 36.9931, lon: 129.4005, keys: ["울진"] },
+      { name: "포항", sub: "경상북도", lat: 36.0190, lon: 129.3435, keys: ["포항"] },
+      { name: "경주", sub: "경상북도", lat: 35.8562, lon: 129.2247, keys: ["경주"] },
+      { name: "구미", sub: "경상북도", lat: 36.1195, lon: 128.3446, keys: ["구미"] },
+      { name: "안동", sub: "경상북도", lat: 36.5684, lon: 128.7294, keys: ["안동"] },
+      { name: "수원", sub: "경기도", lat: 37.2636, lon: 127.0286, keys: ["수원"] },
+      { name: "성남", sub: "경기도", lat: 37.4200, lon: 127.1267, keys: ["성남", "분당", "판교"] },
+      { name: "용인", sub: "경기도", lat: 37.2411, lon: 127.1776, keys: ["용인"] },
+      { name: "고양", sub: "경기도", lat: 37.6584, lon: 126.8320, keys: ["고양", "일산"] },
+      { name: "춘천", sub: "강원특별자치도", lat: 37.8813, lon: 127.7298, keys: ["춘천"] },
+      { name: "강릉", sub: "강원특별자치도", lat: 37.7519, lon: 128.8761, keys: ["강릉"] },
+      { name: "원주", sub: "강원특별자치도", lat: 37.3422, lon: 127.9202, keys: ["원주"] },
+      { name: "속초", sub: "강원특별자치도", lat: 38.2070, lon: 128.5918, keys: ["속초"] },
+      { name: "청주", sub: "충청북도", lat: 36.6424, lon: 127.4890, keys: ["청주"] },
+      { name: "천안", sub: "충청남도", lat: 36.8151, lon: 127.1139, keys: ["천안"] },
+      { name: "전주", sub: "전북특별자치도", lat: 35.8242, lon: 127.1480, keys: ["전주"] },
+      { name: "여수", sub: "전라남도", lat: 34.7604, lon: 127.6622, keys: ["여수"] },
+      { name: "순천", sub: "전라남도", lat: 34.9506, lon: 127.4872, keys: ["순천"] },
+      { name: "목포", sub: "전라남도", lat: 34.8118, lon: 126.3922, keys: ["목포"] },
+      { name: "광양", sub: "전라남도", lat: 34.9407, lon: 127.6959, keys: ["광양"] },
+    ];
+
+    // Search (1: 내장 사전 즉시 매칭 → 2: Nominatim 한국 주소/동·읍·면 검색 → 3: Open-Meteo 해외 도시)
+    const searchInput = document.getElementById("searchInput");
+    const searchResults = document.getElementById("searchResults");
+    const searchBtn = document.getElementById("searchBtn");
+
+    function renderSearchList(items, loadingRemote = false) {
+      if (!items.length && !loadingRemote) {
+        searchResults.innerHTML = `<div class="result-item" style="opacity:0.75;">검색 결과가 없어요. 다른 지역명으로 시도해 보세요.</div>`;
+        searchResults.classList.add("open");
+        return;
+      }
+      const rows = items.map((item, idx) =>
+        `<button class="result-item" type="button" data-idx="${idx}"><span>${escapeHtml(item.name)}</span><span class="result-sub">${escapeHtml(item.sub)}</span></button>`
+      ).join("");
+      const foot = loadingRemote ? `<div class="result-item" style="opacity:0.65;font-size:12px;">상세 지역 추가 검색 중…</div>` : "";
+      searchResults.innerHTML = rows + foot;
+      searchResults.querySelectorAll(".result-item[data-idx]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const item = items[Number(btn.dataset.idx)];
+          searchResults.classList.remove("open");
+          searchInput.value = "";
+          selectPlace({ name: item.name, sub: item.sub || "", lat: item.lat, lon: item.lon, isGps: false });
+        });
+      });
+      searchResults.classList.add("open");
+    }
+
+    function matchLocalRegions(q) {
+      const nq = q.toLowerCase().replace(/\s+/g, "");
+      return KR_REGIONS.filter((r) => {
+        const hay = (r.name + " " + r.sub + " " + (r.keys || []).join(" ")).toLowerCase().replace(/\s+/g, "");
+        return hay.includes(nq);
+      }).slice(0, 6);
+    }
+
+    function dedupePlaces(list) {
+      const out = [];
+      for (const item of list) {
+        if (!out.some((x) => Math.abs(x.lat - item.lat) < 0.015 && Math.abs(x.lon - item.lon) < 0.015)) {
+          out.push(item);
+        }
+      }
+      return out;
+    }
+
+    async function runSearch(query, autoSelectFirst = false) {
+      const q = (query || "").trim();
+      if (!q) {
+        searchResults.classList.remove("open");
+        return;
+      }
+      const local = matchLocalRegions(q);
+      if (local.length) renderSearchList(local, true);
+      else searchResults.innerHTML = `<div class="result-item" style="opacity:0.7;">검색 중…</div>`, searchResults.classList.add("open");
+
+      let remote = [];
+      try {
+        const nUrl = `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&countrycodes=kr&accept-language=ko&q=${encodeURIComponent(q)}`;
+        const nr = await fetch(nUrl);
+        if (nr.ok) {
+          const nd = await nr.json();
+          remote = (nd || []).map((x) => {
+            const parts = (x.display_name || "").split(",").map((s) => s.trim()).filter(Boolean);
+            const cleanSub = parts.slice(1, 4).join(" ");
+            return {
+              name: x.name || parts[0] || q,
+              sub: cleanSub || "대한민국",
+              lat: parseFloat(x.lat),
+              lon: parseFloat(x.lon),
+            };
+          });
+        }
+      } catch {}
+
+      if (!local.length && !remote.length) {
+        try {
+          const gUrl = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=5&language=ko&format=json`;
+          const gr = await fetch(gUrl);
+          if (gr.ok) {
+            const gd = await gr.json();
+            remote = (gd.results || []).map((item) => ({
+              name: item.name,
+              sub: [item.admin1, item.country].filter(Boolean).join(" · "),
+              lat: item.latitude,
+              lon: item.longitude,
+            }));
+          }
+        } catch {}
+      }
+
+      const merged = dedupePlaces([...local, ...remote]).slice(0, 8);
+      if (autoSelectFirst && merged.length) {
+        searchResults.classList.remove("open");
+        searchInput.value = "";
+        const pick = merged[0];
+        selectPlace({ name: pick.name, sub: pick.sub || "", lat: pick.lat, lon: pick.lon, isGps: false });
+        return;
+      }
+      renderSearchList(merged, false);
+    }
+
+    searchInput.addEventListener("input", () => {
+      clearTimeout(searchTimer);
+      const q = searchInput.value.trim();
+      if (!q) {
+        searchResults.classList.remove("open");
+        return;
+      }
+      const local = matchLocalRegions(q);
+      if (local.length) renderSearchList(local, true);
+      searchTimer = setTimeout(() => runSearch(q, false), 320);
+    });
+
+    searchInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        clearTimeout(searchTimer);
+        runSearch(searchInput.value, true);
+      }
+    });
+
+    searchBtn.addEventListener("click", () => {
+      clearTimeout(searchTimer);
+      runSearch(searchInput.value, true);
+    });
+
+    document.addEventListener("click", (e) => {
+      if (!e.target.closest(".search-wrap") && !e.target.closest("#searchBtn")) {
+        searchResults.classList.remove("open");
+      }
+    });
+
+    document.getElementById("gpsBtn").addEventListener("click", () => requestGps(false));
+    document.getElementById("refreshBtn").addEventListener("click", () => loadWeather(currentPlace));
+
+    // Init
+    renderFavs();
+    loadWeather(currentPlace);
+  </script>
+</body>
+</html>
